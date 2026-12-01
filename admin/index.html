@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="robots" content="noindex,nofollow">
+    <title>Admin | Neha Mehndi</title>
+    <link rel="stylesheet" href="../style.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script defer src="../config.js"></script>
+    <script defer src="../content.js"></script>
+    <script defer src="admin.js"></script>
+</head>
+
+<body>
+    <header class="site-header">
+        <div class="nav-wrap"><a class="brand" href="../"><span class="brand-mark">✳</span><span><strong>Neha
+                        Mehndi</strong><small>CONTENT STUDIO</small></span></a><a class="btn btn-outline" href="../"
+                target="_blank" rel="noopener">View website ↗</a></div>
+    </header>
+    <main class="admin-main">
+        <h1>Website admin</h1>
+        <p class="muted">Manage your portfolio, videos, services and business information.</p>
+        <div id="admin-status" class="admin-status" role="status" aria-live="polite"></div>
+        <section id="setup" class="admin-panel" hidden>
+            <h2>Setup required</h2>
+            <p>Connect Supabase using the included setup guide to activate secure login and publishing. The local demo
+                below is only a preview; it does not publish changes or upload images.</p><button id="demo"
+                class="btn btn-outline">Try admin demo</button>
+        </section>
+        <section id="login" class="admin-panel admin-login" hidden>
+            <h2>Sign in</h2>
+            <form id="login-form" class="admin-form"><label>Email<input type="email" name="email"
+                        autocomplete="username" required></label><label>Password<input type="password" name="password"
+                        autocomplete="current-password" required></label><button class="btn btn-primary"
+                    type="submit">Sign in</button></form>
+        </section>
+        <section id="dashboard" hidden>
+            <div class="admin-toolbar"><span id="mode" class="muted"></span><span class="spacer"></span><button
+                    id="reload" class="btn btn-outline">Reload</button><button id="publish"
+                    class="btn btn-primary">Publish changes</button><button id="logout" class="btn btn-outline">Sign
+                    out</button></div>
+            <div class="admin-note small">Save each entry to your draft, then select <b>Publish changes</b> to update
+                the public website. Uploaded photos become public when uploaded; only upload images you have permission
+                to use.</div>
+            <div class="admin-toolbar admin-tabs" id="tabs" role="group" aria-label="Content sections"></div>
+            <section id="editor" class="admin-panel"></section>
+        </section>
+    </main>
+</body>
+
+</html>
