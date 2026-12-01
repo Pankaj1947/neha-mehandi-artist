@@ -16,9 +16,181 @@ function action(label, callback) { const b = E('button', 'btn btn-outline', labe
 function buildField(field, value, form) { const [key, label, type] = field; const l = E('label', '', label); let input; if (type === 'textarea') { input = E('textarea'); input.rows = 4; } else if (type === 'category') { input = E('select'); CATEGORIES.forEach(v => input.add(new Option(v, v))); } else if (type === 'rating') { input = E('select'); input.add(new Option('No rating', ''));[1, 2, 3, 4, 5].forEach(v => input.add(new Option(String(v), String(v)))); } else { input = E('input'); input.type = ['image', 'video'].includes(type) ? 'text' : type || 'text'; } input.name = key; input.value = value ?? (type === 'category' ? 'Uncategorized' : ''); input.maxLength = type === 'textarea' ? 5000 : 2000; input.required = tab === 'settings' ? ['name', 'artist', 'email', 'heroTitle'].includes(key) : ['title', 'name', 'question', 'answer', 'quote'].includes(key) || (tab === 'gallery' && key === 'image'); l.append(input); if (type === 'image') { input.placeholder = 'Image URL or img/filename.jpg'; const preview = E('div', 'photo admin-preview'); const update = () => { preview.replaceChildren(); if (input.value) preview.append(makeImage(input.value, label)); }; input.addEventListener('change', update); update(); const file = E('input'); file.type = 'file'; file.accept = 'image/jpeg,image/png,image/webp,image/avif'; file.disabled = demo; const upload = E('button', 'btn btn-outline', 'Upload image'); upload.type = 'button'; upload.disabled = demo; const note = E('span', 'small muted', demo ? 'File upload requires a configured backend.' : 'JPEG, PNG, WebP or AVIF • up to 8 MB'); upload.onclick = async () => { if (!file.files[0] || busy) return status('Select an image file first.', true); const f = file.files[0]; if (f.size > 8 * 1024 * 1024 || !['image/jpeg', 'image/png', 'image/webp', 'image/avif'].includes(f.type)) return status('Choose a supported image under 8 MB.', true); const ext = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/avif': 'avif' }[f.type]; const path = crypto.randomUUID() + '.' + ext; setBusy(true); upload.disabled = true; try { const { error } = await db.storage.from('artwork').upload(path, f, { contentType: f.type, upsert: false }); if (error) throw error; input.value = db.storage.from('artwork').getPublicUrl(path).data.publicUrl; update(); formDirty = true; status('Image uploaded. Save this entry, then publish.'); } catch (e) { status(e.message, true); } finally { setBusy(false); upload.disabled = false; } }; l.append(preview, file, upload, note); } if (type === 'video') addVideoUpload(l, input, form); form.append(l); }
 function validate(v) { if (tab === 'settings') { if (v.whatsapp) { v.whatsapp = v.whatsapp.replace(/\D/g, ''); if (!/^[1-9]\d{7,14}$/.test(v.whatsapp)) throw Error('Enter WhatsApp with country code, 8–15 digits.'); } for (const key of ['instagram', 'youtube', 'facebook', 'personalInstagram']) if (v[key] && !safeLink(v[key])) throw Error('Invalid social URL.'); } if (tab === 'media') { const m = v.url ? mediaInfo(v.url) : null; if (v.url && !m) throw Error('Paste a valid Instagram or YouTube video link.'); if (m) v.url = m.url; if (v.video && !validUploadedVideo(v.video)) throw Error('Upload an original video using the upload button.'); if (!v.video && m?.kind !== 'YouTube') throw Error('Upload the original Instagram Reel video, or enter a YouTube video link.'); if (v.video && !v.thumbnail) throw Error('Upload a thumbnail image for this original video.'); } for (const [key, , type] of schemas[tab]) if (type === 'image' && v[key] && !(/^img\/[\w.-]+$/i.test(v[key]) || safeLink(v[key]))) throw Error('Use a valid image URL or an original img/ filename.'); return v; }
 function entryForm(parent, value) { const form = E('form', 'admin-form'); for (const f of schemas[tab]) buildField(f, value[f[0]], form); const controls = E('div', 'admin-toolbar'); const save = E('button', 'btn btn-primary', tab === 'settings' ? 'Save settings to draft' : 'Save entry to draft'); save.type = 'submit'; controls.append(save); if (tab !== 'settings') controls.append(action('Cancel', () => { if (mayLeave()) { edit = -1; formDirty = false; renderEditor(); } })); form.append(controls); form.addEventListener('input', () => { formDirty = true; }); form.onsubmit = e => { e.preventDefault(); if (busy) return; try { const v = validate(Object.fromEntries([...new FormData(form)].map(([k, v]) => [k, String(v).trim()]))); if (tab === 'settings') data.settings = v; else if (edit === -2) data[tab].push(v); else data[tab][edit] = v; edit = -1; formDirty = false; mark(); renderEditor(); } catch (err) { status(err.message, true); } }; parent.append(form); }
-function renderEditor() { const p = $('editor'); p.replaceChildren(E('h2', '', names[tab])); if (tab === 'settings') { entryForm(p, data.settings); return; } const desc = { gallery: 'Assign each of the original artworks to its correct category. Add, replace, reorder or remove artwork.', media: 'Upload original Reels and cover images for swipeable in-site playback. YouTube links play in their own embedded player. Instagram links are optional references only. Uploaded files are public.', testimonials: 'Only add genuine customer reviews with permission.', packages: 'Use confirmed prices or a custom quotation.', services: 'Edit the service cards shown on the homepage.', faqs: 'Update booking and preparation answers.' }; p.append(E('p', 'muted', desc[tab])); if (edit !== -1) { entryForm(p, edit === -2 ? {} : data[tab][edit]); return; } p.append(action('＋ Add new', () => { edit = -2; formDirty = false; renderEditor(); })); const list = E('div', 'admin-items'); list.style.marginTop = '16px'; data[tab].forEach((v, i) => { const row = E('div', 'admin-item'); if (v.image || v.thumbnail) { const photo = E('div', 'photo'); photo.append(makeImage(v.image || v.thumbnail, v.title || '')); row.append(photo); } const t = E('div', 'item-text'); t.append(E('strong', '', v.title || v.question || v.name), E('div', 'small muted', v.category || v.price || (v.video ? 'Uploaded video' : v.url) || v.occasion || '')); const up = action('↑', () => { [data[tab][i - 1], data[tab][i]] = [data[tab][i], data[tab][i - 1]]; mark(); renderEditor(); }); up.disabled = i === 0; up.setAttribute('aria-label', 'Move up'); const down = action('↓', () => { [data[tab][i + 1], data[tab][i]] = [data[tab][i], data[tab][i + 1]]; mark(); renderEditor(); }); down.disabled = i === data[tab].length - 1; down.setAttribute('aria-label', 'Move down'); row.append(t, up, down, action('Edit', () => { edit = i; formDirty = false; renderEditor(); }), action('Remove', () => { if (confirm('Remove this entry from the draft?')) { data[tab].splice(i, 1); mark(); renderEditor(); } })); list.append(row); }); if (!list.children.length) list.append(E('p', 'muted', 'No entries yet.')); p.append(list); }
+function renderEditor() {
+  const p = $('editor'); p.replaceChildren(E('h2', '', names[tab])); if (tab === 'settings') { entryForm(p, data.settings); return; } const desc = { gallery: 'Assign each of the original artworks to its correct category. Add, replace, reorder or remove artwork.', media: 'Upload original Reels and cover images for swipeable in-site playback. YouTube links play in their own embedded player. Instagram links are optional references only. Uploaded files are public.', testimonials: 'Only add genuine customer reviews with permission.', packages: 'Use confirmed prices or a custom quotation.', services: 'Edit the service cards shown on the homepage.', faqs: 'Update booking and preparation answers.' }; p.append(E('p', 'muted', desc[tab])); if (edit !== -1) { entryForm(p, edit === -2 ? {} : data[tab][edit]); return; } p.append(action('＋ Add new', () => { edit = -2; formDirty = false; renderEditor(); })); const list = E('div', 'admin-items'); list.style.marginTop = '16px'; data[tab].forEach((v, i) => {
+    const row = E('div', 'admin-item'); if (v.image || v.thumbnail) { const photo = E('div', 'photo'); photo.append(makeImage(v.image || v.thumbnail, v.title || '')); row.append(photo); } const t = E('div', 'item-text'); t.append(E('strong', '', v.title || v.question || v.name), E('div', 'small muted', v.category || v.price || (v.video ? 'Uploaded video' : v.url) || v.occasion || '')); const up = action('↑', () => { [data[tab][i - 1], data[tab][i]] = [data[tab][i], data[tab][i - 1]]; mark(); renderEditor(); }); up.disabled = i === 0; up.setAttribute('aria-label', 'Move up'); const down = action('↓', () => { [data[tab][i + 1], data[tab][i]] = [data[tab][i], data[tab][i + 1]]; mark(); renderEditor(); }); down.disabled = i === data[tab].length - 1; down.setAttribute('aria-label', 'Move down'); row.append(t, up, down, action('Edit', () => { edit = i; formDirty = false; renderEditor(); }), action('Remove', () => {
+      if (confirm(
+        'Are you sure you want to remove this entry?\n\n' +
+        'Any unused uploaded images or videos associated ' +
+        'with this entry will be permanently deleted from ' +
+        'Supabase Storage after you publish the changes.\n\n' +
+        'Files still used elsewhere on the website will be retained.'
+      )) { data[tab].splice(i, 1); mark(); renderEditor(); }
+    })); list.append(row);
+  }); if (!list.children.length) list.append(E('p', 'muted', 'No entries yet.')); p.append(list);
+}
 $('demo').onclick = () => { demo = true; data = cloneContent(); dirty = false; tab = 'settings'; edit = -1; display(); status('Demo mode: no live publishing or uploads.'); }; $('login-form').onsubmit = async e => { e.preventDefault(); const f = new FormData(e.target); const button = e.target.querySelector('button'); button.disabled = true; try { const { error } = await db.auth.signInWithPassword({ email: f.get('email'), password: f.get('password') }); if (error) throw error; await authorize(); } catch (err) { status(err.message, true); } finally { button.disabled = false; } };
-$('publish').onclick = async () => { if (demo || busy) return; if (formDirty) return status('Save the current entry to draft first.', true); if (!dirty) return status('No unpublished changes.'); if (!confirm('Publish all saved draft changes to the public website?')) return; setBusy(true); try { const { data: row, error } = await db.from('site_content').update({ content: data, version: baseVersion + 1 }).eq('id', 1).eq('version', baseVersion).select('version').maybeSingle(); if (error) throw error; if (!row) throw Error('Someone else published first. Reload and reapply your changes.'); baseVersion = row.version; dirty = false; status('Published successfully. Visitors will see the changes on reload.'); } catch (err) { status(err.message, true); } finally { setBusy(false); } };
+
+$('publish').onclick = async () => {
+
+  if (demo || busy) return;
+
+  if (formDirty || edit === -2) {
+    return status(
+      'Save the current entry to draft first.',
+      true
+    );
+  }
+
+  if (!dirty) {
+    return status('No unpublished changes.');
+  }
+
+  const confirmed = confirm(
+    'Publish all saved draft changes to the public website?\n\n' +
+    'Unused images and videos removed or replaced in this draft ' +
+    'will also be permanently deleted from Supabase Storage.'
+  );
+
+  if (!confirmed) return;
+
+  setBusy(true);
+
+  const publishButton = $('publish');
+  const editor = $('editor');
+  const cleanupButton = $('clean-storage');
+
+  const originalText = publishButton.textContent;
+
+  publishButton.textContent = 'Publishing...';
+  editor.inert = true;
+
+  if (cleanupButton) {
+    cleanupButton.disabled = true;
+  }
+
+  let publishedSuccessfully = false;
+
+  try {
+    status('Checking published content...');
+
+    // Retrieve the previous published version.
+    const previous = await getPublishedContentForCleanup();
+
+    if (previous.version !== baseVersion) {
+      throw new Error(
+        'Someone else published changes first. ' +
+        'Reload and reapply your changes.'
+      );
+    }
+
+    // Preserve the exact content being published.
+    const newContent = JSON.parse(
+      JSON.stringify(data)
+    );
+
+    // Identify old images and videos no longer referenced.
+    const removedFiles = findRemovedStorageFiles(
+      previous.content,
+      newContent
+    );
+
+    status('Publishing website changes...');
+
+    // Publish to PostgreSQL before deleting any storage files.
+    const { data: row, error } = await db
+      .from('site_content')
+      .update({
+        content: newContent,
+        version: baseVersion + 1
+      })
+      .eq('id', 1)
+      .eq('version', baseVersion)
+      .select('version')
+      .maybeSingle();
+
+    if (error) throw error;
+
+    if (!row) {
+      throw new Error(
+        'Someone else published first. ' +
+        'Reload and reapply your changes.'
+      );
+    }
+
+    baseVersion = row.version;
+    dirty = false;
+    publishedSuccessfully = true;
+
+    // Storage cleanup starts only after successful publishing.
+    if (removedFiles.length > 0) {
+
+      publishButton.textContent =
+        'Cleaning unused files...';
+
+      status(
+        `Website published. Checking ${removedFiles.length} unused file(s)...`
+      );
+
+      const result = await deleteUnusedStorageFiles(
+        removedFiles,
+        baseVersion
+      );
+
+      const hasWarnings = Boolean(
+        result.failed.length ||
+        result.skipped.length
+      );
+
+      showStorageCleanupStatus(
+        'Website published successfully. ' +
+        storageCleanupMessage(result),
+        hasWarnings
+      );
+
+    } else {
+
+      showStorageCleanupStatus(
+        'Website published successfully. ' +
+        'No unused storage files to delete.'
+      );
+    }
+
+  } catch (error) {
+
+    if (publishedSuccessfully) {
+
+      showStorageCleanupStatus(
+        'Website was published successfully, ' +
+        'but storage cleanup failed: ' +
+        error.message +
+        '. You can retry using Clean unused files.',
+        true
+      );
+
+    } else {
+
+      showStorageCleanupStatus(
+        'Publishing failed: ' +
+        error.message +
+        '. No storage files were deleted.',
+        true
+      );
+    }
+
+  } finally {
+
+    editor.inert = false;
+
+    setBusy(false);
+
+    publishButton.textContent = originalText;
+
+    if (cleanupButton) {
+      cleanupButton.disabled = false;
+    }
+  }
+};
 $('reload').onclick = async () => { if (busy || ((dirty || formDirty) && !confirm('Discard unpublished changes and reload?'))) return; try { if (demo) { data = cloneContent(); dirty = false; formDirty = false; edit = -1; } else { setBusy(true); await loadContent(); } renderEditor(); status('Content reloaded.'); } catch (err) { status(err.message, true); } finally { setBusy(false); } };
 $('logout').onclick = async () => { if (busy || ((dirty || formDirty) && !confirm('Discard unpublished changes and sign out?'))) return; try { if (!demo) { const { error } = await db.auth.signOut(); if (error) throw error; } dirty = false; formDirty = false; demo = false; data = cloneContent(); show(db ? 'login' : 'setup'); status('Signed out.'); } catch (err) { status(err.message, true); } };
 window.addEventListener('beforeunload', e => { if (dirty || formDirty) { e.preventDefault(); e.returnValue = ''; } }); (async () => { if (!db) { show('setup'); return; } show('login'); try { const { data: { session }, error } = await db.auth.getSession(); if (error) throw error; if (session) await authorize(); } catch (err) { status(err.message, true); } })();
@@ -876,3 +1048,479 @@ function addVideoUpload(label, input, form) {
   }
 
 })();
+
+
+
+/* ==========================================
+   SUPABASE STORAGE CLEANUP
+========================================== */
+
+const cleanupBuckets = ['artwork', 'reels'];
+
+// Only allow filenames generated by our upload system.
+function isManagedStorageFile(bucket, path) {
+  const uuid =
+    '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
+
+  if (bucket === 'artwork') {
+    return new RegExp(
+      '^' + uuid + '\\.(jpg|png|webp|avif)$',
+      'i'
+    ).test(path);
+  }
+
+  if (bucket === 'reels') {
+    return new RegExp(
+      '^' + uuid + '\\.(mp4|webm)$',
+      'i'
+    ).test(path);
+  }
+
+  return false;
+}
+
+
+// Extract bucket and file path from a Supabase URL.
+function getStorageFile(value) {
+  if (typeof value !== 'string' || !value.trim()) {
+    return null;
+  }
+
+  try {
+    const url = new URL(value);
+    const project = new URL(NEHA_CONFIG.supabaseUrl);
+
+    // Never delete files from another Supabase project.
+    if (url.origin !== project.origin) {
+      return null;
+    }
+
+    const prefix = '/storage/v1/object/public/';
+
+    if (!url.pathname.startsWith(prefix)) {
+      return null;
+    }
+
+    const remaining = url.pathname.slice(prefix.length);
+    const separator = remaining.indexOf('/');
+
+    if (separator === -1) {
+      return null;
+    }
+
+    const bucket = remaining.slice(0, separator);
+
+    const path = decodeURIComponent(
+      remaining.slice(separator + 1)
+    );
+
+    if (!isManagedStorageFile(bucket, path)) {
+      return null;
+    }
+
+    return {
+      bucket,
+      path,
+      key: bucket + '/' + path
+    };
+
+  } catch {
+    return null;
+  }
+}
+
+
+// Collect every managed media reference in website content.
+function collectStorageReferences(content) {
+  const references = new Map();
+
+  function walk(value) {
+    if (typeof value === 'string') {
+      const file = getStorageFile(value);
+
+      if (file) {
+        references.set(file.key, file);
+      }
+
+      return;
+    }
+
+    if (Array.isArray(value)) {
+      value.forEach(walk);
+      return;
+    }
+
+    if (value && typeof value === 'object') {
+      Object.values(value).forEach(walk);
+    }
+  }
+
+  walk(content);
+
+  return references;
+}
+
+
+// Find uploaded files removed or replaced in the draft.
+function findRemovedStorageFiles(oldContent, newContent) {
+  const oldFiles = collectStorageReferences(oldContent);
+  const newFiles = collectStorageReferences(newContent);
+
+  return Array.from(oldFiles.values()).filter(
+    file => !newFiles.has(file.key)
+  );
+}
+
+
+// Read the currently published content directly from Supabase.
+async function getPublishedContentForCleanup() {
+  const { data: row, error } = await db
+    .from('site_content')
+    .select('content,version')
+    .eq('id', 1)
+    .single();
+
+  if (error) throw error;
+
+  if (!row) {
+    throw new Error('Published content could not be found.');
+  }
+
+  return {
+    version: row.version,
+    content: row.content
+      ? normalizeContent(row.content)
+      : cloneContent()
+  };
+}
+
+
+// Delete only files that are no longer referenced.
+async function deleteUnusedStorageFiles(files, expectedVersion) {
+  const result = {
+    deleted: [],
+    skipped: [],
+    failed: []
+  };
+
+  const uniqueFiles = new Map(
+    files.map(file => [file.key, file])
+  );
+
+  for (const file of uniqueFiles.values()) {
+    try {
+      // Recheck published content before every deletion.
+      const latest = await getPublishedContentForCleanup();
+
+      if (latest.version !== expectedVersion) {
+        result.skipped.push({
+          ...file,
+          reason: 'Website content changed during cleanup.'
+        });
+
+        continue;
+      }
+
+      const references = collectStorageReferences(
+        latest.content
+      );
+
+      // Protect files shared by multiple website sections.
+      if (references.has(file.key)) {
+        result.skipped.push({
+          ...file,
+          reason: 'File is still used on the website.'
+        });
+
+        continue;
+      }
+
+      if (!isManagedStorageFile(file.bucket, file.path)) {
+        result.skipped.push({
+          ...file,
+          reason: 'File is not managed by this admin panel.'
+        });
+
+        continue;
+      }
+
+      const { data: removed, error } = await db.storage
+        .from(file.bucket)
+        .remove([file.path]);
+
+      if (error) {
+        throw error;
+      }
+
+      // Confirm that Supabase actually removed the file.
+      const confirmed = Array.isArray(removed) &&
+        removed.some(item => item.name === file.path);
+
+      if (!confirmed) {
+        result.skipped.push({
+          ...file,
+          reason: 'Deletion was not confirmed by Supabase.'
+        });
+
+        continue;
+      }
+
+      result.deleted.push(file);
+
+    } catch (error) {
+      result.failed.push({
+        ...file,
+        reason: error.message || 'Storage deletion failed.'
+      });
+    }
+  }
+
+  return result;
+}
+
+
+// Generate cleanup result for the administrator.
+function storageCleanupMessage(result) {
+  let message =
+    `${result.deleted.length} unused file(s) deleted from Supabase Storage.`;
+
+  if (result.skipped.length) {
+    message +=
+      ` ${result.skipped.length} file(s) skipped.`;
+  }
+
+  if (result.failed.length) {
+    message +=
+      ` ${result.failed.length} file(s) could not be deleted.`;
+  }
+
+  if (result.failed.length || result.skipped.length) {
+    message +=
+      ' Check the browser console for details.';
+
+    console.warn('Storage cleanup result:', result);
+  }
+
+  return message;
+}
+
+
+// Make cleanup feedback visible to the administrator.
+function showStorageCleanupStatus(message, error = false) {
+  status(message, error);
+
+  $('admin-status').scrollIntoView({
+    behavior: 'smooth',
+    block: 'center'
+  });
+}
+
+
+// List every root-level file in a storage bucket.
+async function listStorageFiles(bucket) {
+  const files = [];
+  const limit = 100;
+  let offset = 0;
+
+  while (true) {
+    const { data: page, error } = await db.storage
+      .from(bucket)
+      .list('', {
+        limit,
+        offset,
+        sortBy: {
+          column: 'name',
+          order: 'asc'
+        }
+      });
+
+    if (error) throw error;
+
+    if (!page || !page.length) {
+      break;
+    }
+
+    files.push(...page);
+
+    if (page.length < limit) {
+      break;
+    }
+
+    offset += limit;
+  }
+
+  return files;
+}
+
+
+// Find older uploads that are not used on the website.
+async function findOrphanStorageFiles(content) {
+  const references = collectStorageReferences(content);
+  const unused = [];
+
+  // Protect recent uploads and unfinished editing sessions.
+  const minimumAge = 24 * 60 * 60 * 1000;
+  const cutoff = Date.now() - minimumAge;
+
+  for (const bucket of cleanupBuckets) {
+    const files = await listStorageFiles(bucket);
+
+    for (const file of files) {
+      // Ignore folders and unmanaged filenames.
+      if (!file.id ||
+        !isManagedStorageFile(bucket, file.name)) {
+        continue;
+      }
+
+      const createdAt = Date.parse(file.created_at);
+      const updatedAt = Date.parse(
+        file.updated_at || file.created_at
+      );
+
+      if (!Number.isFinite(createdAt) ||
+        !Number.isFinite(updatedAt)) {
+        continue;
+      }
+
+      if (Math.max(createdAt, updatedAt) > cutoff) {
+        continue;
+      }
+
+      const key = bucket + '/' + file.name;
+
+      if (!references.has(key)) {
+        unused.push({
+          bucket,
+          path: file.name,
+          key,
+          size: Number(file.metadata?.size || 0)
+        });
+      }
+    }
+  }
+
+  return unused;
+}
+
+
+// Manual unused-file cleanup.
+async function cleanUnusedStorage() {
+  if (busy) return;
+
+  if (demo || !db) {
+    showStorageCleanupStatus(
+      'Storage cleanup requires an authenticated admin account.',
+      true
+    );
+    return;
+  }
+
+  if (dirty || formDirty || edit !== -1) {
+    showStorageCleanupStatus(
+      'Save and publish or discard your draft before cleaning storage.',
+      true
+    );
+    return;
+  }
+
+  setBusy(true);
+
+  const button = $('clean-storage');
+  const editor = $('editor');
+
+  if (button) {
+    button.disabled = true;
+    button.textContent = 'Scanning storage...';
+  }
+
+  editor.inert = true;
+
+  try {
+    status('Scanning Supabase Storage for unused files...');
+
+    const published = await getPublishedContentForCleanup();
+
+    if (published.version !== baseVersion) {
+      throw new Error(
+        'Website content has changed. Reload before cleaning storage.'
+      );
+    }
+
+    const unused = await findOrphanStorageFiles(
+      published.content
+    );
+
+    if (!unused.length) {
+      showStorageCleanupStatus(
+        'Storage is clean. No eligible unused files were found.'
+      );
+
+      return;
+    }
+
+    const totalBytes = unused.reduce(
+      (sum, file) => sum + file.size,
+      0
+    );
+
+    const sizeMB = (
+      totalBytes / (1024 * 1024)
+    ).toFixed(2);
+
+    const confirmed = confirm(
+      `Found ${unused.length} unused uploaded file(s).\n\n` +
+      `Total estimated size: ${sizeMB} MB.\n\n` +
+      'Only unreferenced files older than 24 hours ' +
+      'will be considered.\n\n' +
+      'Do not continue if another editor is using ' +
+      'these files in an unpublished draft, or if ' +
+      'they are used outside this website.\n\n' +
+      'Deletion is permanent. Continue?'
+    );
+
+    if (!confirmed) {
+      showStorageCleanupStatus(
+        'Storage cleanup cancelled.'
+      );
+
+      return;
+    }
+
+    if (button) {
+      button.textContent = 'Cleaning storage...';
+    }
+
+    const result = await deleteUnusedStorageFiles(
+      unused,
+      published.version
+    );
+
+    showStorageCleanupStatus(
+      storageCleanupMessage(result),
+      Boolean(result.failed.length || result.skipped.length)
+    );
+
+  } catch (error) {
+    showStorageCleanupStatus(
+      'Storage cleanup failed: ' + error.message,
+      true
+    );
+
+  } finally {
+    editor.inert = false;
+    setBusy(false);
+
+    if (button) {
+      button.disabled = false;
+      button.textContent = 'Clean unused files';
+    }
+  }
+}
+
+
+// Connect the manual cleanup button.
+const storageCleanupButton = $('clean-storage');
+
+if (storageCleanupButton) {
+  storageCleanupButton.onclick = cleanUnusedStorage;
+}

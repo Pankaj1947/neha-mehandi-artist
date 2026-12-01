@@ -99,6 +99,23 @@
             scroll-margin-top: 100px;
             transition: border-color 0.2s, box-shadow 0.2s;
         }
+
+        .btn-clean-storage {
+            color: #b45309;
+            border-color: #d97706;
+            background: transparent;
+        }
+
+        .btn-clean-storage:hover:not(:disabled) {
+            background: #fff7ed;
+            border-color: #b45309;
+            color: #92400e;
+        }
+
+        .btn-clean-storage:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
     </style>
 </head>
 
@@ -126,10 +143,32 @@
                     type="submit">Sign in</button></form>
         </section>
         <section id="dashboard" hidden>
-            <div class="admin-toolbar"><span id="mode" class="muted"></span><span class="spacer"></span><button
-                    id="reload" class="btn btn-outline">Reload</button><button id="publish"
-                    class="btn btn-primary">Publish changes</button><button id="logout" class="btn btn-outline">Sign
-                    out</button></div>
+
+            <div class="admin-toolbar">
+
+                <span id="mode" class="muted"></span>
+
+                <span class="spacer"></span>
+
+                <button id="reload" class="btn btn-outline" type="button">
+                    Reload
+                </button>
+
+                <button id="clean-storage" class="btn btn-outline btn-clean-storage" type="button"
+                    title="Find and remove unused uploaded images and videos">
+                    Clean unused files
+                </button>
+
+                <button id="publish" class="btn btn-primary" type="button">
+                    Publish changes
+                </button>
+
+                <button id="logout" class="btn btn-outline" type="button">
+                    Sign out
+                </button>
+
+            </div>
+
             <div class="admin-note small">Save each entry to your draft, then select <b>Publish changes</b> to update
                 the public website. Uploaded photos become public when uploaded; only upload images you have permission
                 to use.</div>
