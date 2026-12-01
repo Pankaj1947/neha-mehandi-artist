@@ -11,6 +11,95 @@
     <script defer src="../config.js"></script>
     <script defer src="../content.js"></script>
     <script defer src="admin.js"></script>
+    <style>
+        .admin-form .required-mark {
+            color: #b91c1c;
+            font-weight: 700;
+            margin-left: 4px;
+        }
+
+        .admin-form .field-invalid {
+            border: 1.5px solid #dc2626 !important;
+            background-color: #fff7f7 !important;
+        }
+
+        .admin-form .field-invalid:focus {
+            outline: none;
+            box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.12);
+        }
+
+        .admin-form .field-error {
+            display: block;
+            color: #b91c1c;
+            font-size: 13px;
+            font-weight: 500;
+            line-height: 1.5;
+            margin-top: 5px;
+        }
+
+        .admin-form .field-success {
+            color: #15803d;
+            font-size: 13px;
+            font-weight: 500;
+            margin-top: 5px;
+        }
+
+        .admin-form .upload-feedback {
+            display: block;
+            font-size: 13px;
+            margin-top: 5px;
+        }
+
+        .admin-form .upload-feedback.error {
+            color: #b91c1c;
+        }
+
+        .admin-form .upload-feedback.success {
+            color: #15803d;
+        }
+
+        .admin-form .validation-summary {
+            grid-column: 1 / -1;
+            color: #b91c1c;
+            background: #fff1f2;
+            border: 1px solid #fecaca;
+            border-radius: 8px;
+            padding: 12px 16px;
+            font-size: 14px;
+            font-weight: 500;
+            margin: 12px 0;
+        }
+
+        .admin-form .field-error[hidden],
+        .admin-form .validation-summary[hidden],
+        .admin-form .upload-feedback[hidden],
+        .admin-form .required-mark[hidden] {
+            display: none !important;
+        }
+
+        .admin-status.error {
+            background: #fff1f2;
+            color: #b91c1c;
+            border: 1px solid #fecaca;
+        }
+
+        .admin-status.ok {
+            background: #f0fdf4;
+            color: #166534;
+            border: 1px solid #bbf7d0;
+        }
+
+        .admin-status:empty {
+            display: none;
+        }
+
+        .admin-form input,
+        .admin-form textarea,
+        .admin-form select {
+            scroll-margin-top: 100px;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+    </style>
 </head>
 
 <body>
