@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 Disallow: /admin/
-Sitemap: https://neha-mehndi-artist.netlify.app/sitemap.xml
+Sitemap: https://mehndifever.netlify.app/sitemap.xml
