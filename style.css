@@ -1263,6 +1263,7 @@ dialog button {
 
 .nl-wrap {
     display: none !important;
+    visibility: hidden !important;
 }
 
 /* Thumbnail-first video cards and full-screen, one-at-a-time reel viewer */
